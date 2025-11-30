@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 
-const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -37,24 +37,24 @@ interface ChatRequest {
 
 async function analyzeUserIntent(message: string) {
   const lowerMessage = message.toLowerCase();
-  
+
   // Intent detection patterns
   if (lowerMessage.includes("find") || lowerMessage.includes("search") || lowerMessage.includes("looking for")) {
     return { intent: "search_jobs", confidence: 0.9 };
   }
-  
+
   if (lowerMessage.includes("apply") || lowerMessage.includes("application")) {
     return { intent: "apply_job", confidence: 0.9 };
   }
-  
+
   if (lowerMessage.includes("my job") || lowerMessage.includes("my application") || lowerMessage.includes("status")) {
     return { intent: "check_status", confidence: 0.9 };
   }
-  
+
   if (lowerMessage.includes("show") && (lowerMessage.includes("job") || lowerMessage.includes("position"))) {
     return { intent: "browse_jobs", confidence: 0.8 };
   }
-  
+
   return { intent: "general", confidence: 0.5 };
 }
 
@@ -65,7 +65,7 @@ Deno.serve(async (req) => {
 
   try {
     const { message, conversationId }: ChatRequest = await req.json();
-    
+
     console.log("Processing message:", message);
 
     // Analyze user intent
@@ -84,7 +84,7 @@ Deno.serve(async (req) => {
       // Fetch available jobs from Supabase
       const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
       const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-      
+
       const jobsResponse = await fetch(`${supabaseUrl}/rest/v1/jobs?is_active=eq.true&limit=6`, {
         headers: {
           "apikey": supabaseKey,
@@ -99,19 +99,20 @@ Deno.serve(async (req) => {
       }
     } else if (intent === "search_jobs") {
       // Use AI to understand search criteria and provide guidance
-      const aiResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      // Replace with your preferred LLM provider endpoint and model
+      const aiResponse = await fetch("https://api.openai.com/v1/chat/completions", {
         method: "POST",
         headers: {
-          "Authorization": `Bearer ${LOVABLE_API_KEY}`,
+          "Authorization": `Bearer ${OPENAI_API_KEY}`,
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          model: "google/gemini-2.5-flash",
+          model: "gpt-4o-mini",
           messages: [
             { role: "system", content: SYSTEM_PROMPT },
-            { 
-              role: "user", 
-              content: `User wants to search for jobs. Their message: "${message}"\n\nProvide a helpful response asking about their experience level, preferred skills, and location preferences to help narrow down the search.` 
+            {
+              role: "user",
+              content: `User wants to search for jobs. Their message: "${message}"\n\nProvide a helpful response asking about their experience level, preferred skills, and location preferences to help narrow down the search.`
             },
           ],
         }),
@@ -127,14 +128,14 @@ Deno.serve(async (req) => {
       response.message = "To check your application status, I'll need your email address. Could you please provide the email you used when applying for jobs?";
     } else {
       // Use AI for general conversation
-      const aiResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      const aiResponse = await fetch("https://api.openai.com/v1/chat/completions", {
         method: "POST",
         headers: {
-          "Authorization": `Bearer ${LOVABLE_API_KEY}`,
+          "Authorization": `Bearer ${OPENAI_API_KEY}`,
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          model: "google/gemini-2.5-flash",
+          model: "gpt-4o-mini",
           messages: [
             { role: "system", content: SYSTEM_PROMPT },
             { role: "user", content: message },
@@ -157,7 +158,7 @@ Deno.serve(async (req) => {
   } catch (error) {
     console.error("Error in hr-chat function:", error);
     return new Response(
-      JSON.stringify({ 
+      JSON.stringify({
         error: error instanceof Error ? error.message : "Unknown error",
         message: "I encountered an error processing your request. Please try again."
       }),
